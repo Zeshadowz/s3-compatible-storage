@@ -1,0 +1,53 @@
+
+# ============================================
+# Garage v2.6.0 configuration
+# ============================================
+# Persitence storage for Metadata and data directories (inside container)
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+
+# Metadata database engine
+db_engine = "lmdb"                          # safer in single-node can be `sqlite`
+metadata_auto_snapshot_interval = "6h"
+
+# Single node: no replication (development configuration)
+replication_factor = 1
+consistency_mode = "consistent"
+
+compression_level = 2
+block_size        = "1M"
+
+# ============================================
+# RPC configuration
+# ============================================
+rpc_bind_addr = "[::]:3901"
+# Docker internal hostname
+rpc_public_addr = "garage:3901"
+# RPC secret is supplied through GARAGE_RPC_SECRET in compose.yml / .env
+#rpc_secret = "REPLACE_WITH_OUTPUT_OF_openssl_rand_hex_32"
+
+# ============================================
+# S3 API
+# ============================================
+[s3_api]
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"                          # alternative `.s3.garage.localhost`
+s3_region = "garage"                            # clients MUST use this region
+public_endpoint = "http://localhost:3900"
+
+# ============================================
+# S3 Web (optional)
+# ============================================
+[s3_web]
+bind_addr = "[::]:3902"
+root_domain = ".web.garage.localhost"
+index = "index.html"
+
+# ============================================
+# Admin API (required for WebUI)
+# ============================================
+[admin]
+api_bind_addr = "[::]:3903"
+# Credentials supplied through environment variables GARAGE_ADMIN_TOKEN and GARAGE_METRICS_TOKEN
+#admin_token = "REPLACE_WITH_A_SECURE_ADMIN_TOKEN"
+#metrics_token = "REPLACE_WITH_A_SECURE_METRICS_TOKEN"

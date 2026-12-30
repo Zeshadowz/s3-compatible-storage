@@ -1,0 +1,76 @@
+services:
+  # ==========================================
+  # Garage S3 Storage
+  # ==========================================
+  garage:
+    image: dxflrs/garage:v2.6.0
+    container_name: garage
+    # mutually declaration `network_mode` and `networks` is invalid
+    #network_mode: "host"
+    restart: unless-stopped
+#    command:
+#      - /garage
+#      - server
+#      - --single-mode
+#      - --default-bucket
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      GARAGE_METRICS_TOKEN: ${GARAGE_METRICS_TOKEN}
+
+      GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_DEFAULT_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY}
+      GARAGE_DEFAULT_BUCKET: ${GARAGE_DEFAULT_BUCKET}
+    ports:
+      - "3900:3900"   # S3 API
+      - "3901:3901"   # RPC
+      - "3902:3902"   # S3 Web
+      - "3903:3903"   # Admin API
+    volumes:
+      - ./garage.toml:/etc/garage.toml  # Garage configuration
+      - ./meta:/var/lib/garage/meta     # Persistence metadata
+      - ./data:/var/lib/garage/data     # Persistence object storage
+    networks:
+      - garage-net
+    healthcheck:
+      test: [ "CMD", "/garage", "health" ]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  # ==========================================
+  # Garage WebUI
+  # ==========================================
+  garage-webui:
+    image: khairul169/garage-webui:1.1.0
+    container_name: garage-webui
+    restart: unless-stopped
+    depends_on:
+      garage:
+        condition: service_started
+    volumes:
+      - ./garage.toml:/etc/garage.toml.ro
+    ports:
+      - "3909:3909"
+    environment:
+      # Garage administration API
+      API_BASE_URL: "http://garage:3903"
+      # Admin UI authentication
+      API_ADMIN_KEY: ${GARAGE_ADMIN_TOKEN}
+      # S3 configuration
+      S3_REGION: garage
+      S3_ENDPOINT_URL: "http://garage:3900"
+      # Garage configuration
+      CONFIG_PATH: /etc/garage.toml
+      # Optional basic auth:
+      # AUTH_USER_PASS: "admin:$$2y$$10$$YOUR_BCRYPT_HASH"
+    networks:
+      - garage-net
+
+# ============================================
+# Docker network
+# ============================================
+networks:
+  garage-net:
+    name: garage-net
+    driver: bridge
