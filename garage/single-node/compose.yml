@@ -8,11 +8,6 @@ services:
     # mutually declaration `network_mode` and `networks` is invalid
     #network_mode: "host"
     restart: unless-stopped
-#    command:
-#      - /garage
-#      - server
-#      - --single-mode
-#      - --default-bucket
     environment:
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}

@@ -1,113 +1,27 @@
-# Garage S3 Storage – Docker Compose Setup
+# Garage S3 Storage
 
-We build a complete, locally runnable S3-compatible object storage environment unsing:
+Garage is a distributed object storage system written in Rust that implements the S3 API.
 
-* **Garage v2.6.0**: S3-Compatible object storage.
-* **Garage WebUi v1.1.0**: Web interface for managing buckets, objects, access keys and permissions.
-* **Docker Compose**: Container orchestration
-* **Persistent volumes**: Data survives restarts
+Garage uses a decentralized architecture where nodes participate in the distributed storage system. This makes it
+particularly interesting for deployments where you might have several relatively small nodes spread across different
+locations instead of one large storage cluster.
 
-## Generate secrets before starting
+For example, you could have infrastructure distributed across several sites:
 
-```shell
-# Generate rpc_secret
-openssl rand -hex 32
+```mermaid
+flowchart LR
+    subgraph SiteA ["Site A (Primary DC)"]
+        direction TB
+        N1["Node 1"] --- N2["Node 2"] --- N3["Node 3"]
+    end
 
-# Generate admin_token (base64 recommended)
-openssl rand -base64 32
+    subgraph SiteB ["Site B (Secondary / Edge)"]
+        direction TB
+        N4["Node 4"] --- N5["Node 5"] --- N6["Node 6"]
+    end
+
+    SiteA <-->|" Geo-distributed sync / WAN "| SiteB
+
 ```
 
-or run the `scripts/init.sh` to create the `.env` with all the needed secrets.
-Environment variables are defined in the `compose.yml` and removed in the `garage.toml`
-
-## Starting and Initializing the Cluster
-
-```shell
-# Start the containers
-docker compose up -d
-
-# Verify Garage is healthy. Wait until both containers show `healthy` or `running`.
-docker ps
-```
-
-```shell
-# See the node (it will show "NO ROLE ASSIGNED")
-docker exec garage /garage status
-```
-
-You will see similar to:
-
-```text
-==== HEALTHY NODES ====
-ID                Hostname  Address             Tags  Zone  Capacity          DataAvail
-1911db8ef49ad7a9  garage    192.168.x.x:3901              NO ROLE ASSIGNED
-```
- :
-
-```shell
-# Assign a layout (required even for single node)
-# Garage requires an explicit cluster layout assignment before buckets can be created
-# Get the Node ID.
-NODE_ID=$(docker compose exec -T garage /garage status | awk '/NO ROLE ASSIGNED/{print $1; exit}')
-docker exec garage /garage layout assign -z dc1 -c 1G <NODE_ID>
-docker exec garage /garage layout apply --version 1
-
-# Verify
-docker compose exec garage /garage status
-
-# Create a bucket
-docker exec garage /garage bucket create my-bucket
-
-# Create an access key
-docker exec garage /garage key create my-key
-
-# Grant read/write permissions
-docker exec garage /garage bucket allow --read --write --owner my-bucket --key my-key
-```
-
-The `key create` command outputs a **Key ID** and **Secret key**. Save these for the REST API section.
-
-## Accessing the WebUI
-
-| URL                   | Purpose                                |
-|-----------------------|----------------------------------------|
-| http://localhost:3909 | WebUI (buckets, keys, objects, layout) |
-| http://localhost:3900 | S3 API endpoint                        |
-| http://localhost:3902 | Static website hosting                 |
-| http://localhost:3903 | Admin API (used by the WebUI)          |
-
-### Authentication
-
-By default, the WebUI (khairul169/garage-webui:1.1.0) reads the `admin_token` from `garage.toml` and uses it for
-authentication. If no `AUTH_USER_PASS` is configured, you may be prompted for the admin token directly, or the UI may
-auto-authenticate using the token from the mounted config file.
-
-If you enabled `AUTH_USER_PASS`, log in with the username and password you hashed. To generate a bcrypt hash:
-
-```shell
-htpasswd -nbBC 10 "admin" "your-password"
-```
-
-This outputs something like `admin:$2y$10$....` In `docker-compose.yml`, escape the `$` signs:
-
-```yaml
-AUTH_USER_PASS: "admin:$$2y$$10$$YOUR_HASH_HERE"
-```
-
-## Quick reference
-
-```shell
-# Status / layout
-docker compose exec garage /garage status
-docker compose exec garage /garage layout show
-
-# Keys & buckets
-docker compose exec garage /garage key list
-docker compose exec garage /garage bucket list
-
-# Stop
-docker compose down
-
-# Full wipe
-docker compose down && rm -rf meta/* data/*
-```
+This is one of the areas where Garage differs significantly from the traditional MinIO mental model.
